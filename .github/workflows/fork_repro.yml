@@ -1,0 +1,33 @@
+name: Fork check, reproducer
+
+on:
+  push:
+    branches:
+      - 'ci/**'
+
+permissions:
+  contents: read
+
+jobs:
+  repro:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: |
+          mkdir ../away && cp fork_check/numpy_small_calls.py ../away && cd ../away
+          python -m pip install -q numpy==2.5.5
+          for i in 1 2 3; do python numpy_small_calls.py; done
