@@ -3916,7 +3916,8 @@ PyUFunc_Reduceat(PyUFuncObject *ufunc, PyArrayObject *arr, PyArrayObject *ind,
         NPY_UF_DBG_PRINT("UFunc: Reduce loop with no iterators\n");
 
         if (!needs_api) {
-            NPY_BEGIN_THREADS;
+            /* count the segments too, as they can overlap */
+            NPY_BEGIN_THREADS_THRESHOLDED(red_axis_size + ind_size);
         }
 
         res = reduceat_segments(&context, strided_loop, auxdata,
@@ -6446,7 +6447,7 @@ ufunc_at__fast_iter(PyUFuncObject *ufunc, NPY_ARRAYMETHOD_FLAGS flags,
     }
 
     if (!needs_api) {
-        NPY_BEGIN_THREADS;
+        NPY_BEGIN_THREADS_THRESHOLDED(iter->size);
     }
 
     npy_intp strides[3] = {0, 0, 0};
@@ -6597,7 +6598,7 @@ ufunc_at__slow_iter(PyUFuncObject *ufunc, NPY_ARRAYMETHOD_FLAGS flags,
 
     npy_intp strides[3] = {0, 0, 0};
     if (!needs_api) {
-        NPY_BEGIN_THREADS;
+        NPY_BEGIN_THREADS_THRESHOLDED(iter->size);
     }
 
     /*

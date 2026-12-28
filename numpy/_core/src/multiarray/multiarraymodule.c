@@ -1304,7 +1304,9 @@ _pyarray_correlate(PyArrayObject *ap1, PyArrayObject *ap2, PyArray_Descr *typec,
     }
 
     int needs_pyapi = PyDataType_FLAGCHK(PyArray_DESCR(ret), NPY_NEEDS_PYAPI);
-    NPY_BEGIN_THREADS_DESCR(PyArray_DESCR(ret));
+    if (!needs_pyapi) {
+        NPY_BEGIN_THREADS_THRESHOLDED(n1 + n2);
+    }
     is1 = PyArray_STRIDES(ap1)[0];
     is2 = PyArray_STRIDES(ap2)[0];
     op = PyArray_DATA(ret);

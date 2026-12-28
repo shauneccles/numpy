@@ -14,7 +14,8 @@ class SmallInputs(Benchmark):
     """
     params = [
         ["take", "putmask", "sort", "argsort", "partition", "lexsort",
-         "argmax"],
+         "argmax", "arange", "interp", "correlate", "place", "add.at",
+         "add.reduceat"],
         [False, True],
     ]
     param_names = ["func", "busy_thread"]
@@ -31,6 +32,12 @@ class SmallInputs(Benchmark):
             "partition": lambda: np.partition(a, 3),
             "lexsort": lambda: np.lexsort((a, indices)),
             "argmax": lambda: np.argmax(a),
+            "arange": lambda: np.arange(8),
+            "interp": lambda: np.interp(a, indices, a),
+            "correlate": lambda: np.correlate(a, a[:3]),
+            "place": lambda: np.place(a, mask, 5.0),
+            "add.at": lambda: np.add.at(a, indices, 1.0),
+            "add.reduceat": lambda: np.add.reduceat(a, [0, 4]),
         }[func]
 
         self.stop = False

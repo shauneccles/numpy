@@ -329,7 +329,7 @@ arr_place(PyObject *NPY_UNUSED(self), PyObject *args, PyObject *kwdict)
             goto fail;
         }
         if (!(flags & NPY_METH_REQUIRES_PYAPI)) {
-            NPY_BEGIN_THREADS;
+            NPY_BEGIN_THREADS_THRESHOLDED(ni);
         }
         for (i = 0; i < ni; i++) {
             if (mask_data[i]) {
@@ -353,7 +353,9 @@ arr_place(PyObject *NPY_UNUSED(self), PyObject *args, PyObject *kwdict)
     }
     else {
         int needs_api = PyDataType_FLAGCHK(PyArray_DESCR(array), NPY_NEEDS_PYAPI);
-        NPY_BEGIN_THREADS_DESCR(PyArray_DESCR(array));
+        if (!needs_api) {
+            NPY_BEGIN_THREADS_THRESHOLDED(ni);
+        }
         for (i = 0; i < ni; i++) {
             if (mask_data[i]) {
                 if (j >= nv) {
@@ -611,7 +613,8 @@ arr_interp(PyObject *NPY_UNUSED(self), PyObject *const *args, Py_ssize_t len_arg
             }
         }
 
-        NPY_BEGIN_THREADS;
+        /* count xp too, as lookups in a large table are slow */
+        NPY_BEGIN_THREADS_THRESHOLDED(lenx + lenxp);
 
         if (slopes != NULL) {
             for (i = 0; i < lenxp - 1; ++i) {
@@ -799,7 +802,8 @@ arr_interp_complex(PyObject *NPY_UNUSED(self), PyObject *const *args, Py_ssize_t
             }
         }
 
-        NPY_BEGIN_THREADS;
+        /* count xp too, as lookups in a large table are slow */
+        NPY_BEGIN_THREADS_THRESHOLDED(lenx + lenxp);
 
         if (slopes != NULL) {
             for (i = 0; i < lenxp - 1; ++i) {

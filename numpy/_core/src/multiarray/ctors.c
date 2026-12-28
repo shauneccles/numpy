@@ -3180,7 +3180,9 @@ PyArray_Arange(double start, double stop, double step, int type_num)
         Py_DECREF(range);
         return NULL;
     }
-    NPY_BEGIN_THREADS_DESCR(PyArray_DESCR(range));
+    if (!PyDataType_FLAGCHK(PyArray_DESCR(range), NPY_NEEDS_PYAPI)) {
+        NPY_BEGIN_THREADS_THRESHOLDED(length);
+    }
     funcs->fill(PyArray_DATA(range), length, range);
     NPY_END_THREADS;
     if (PyErr_Occurred()) {
@@ -3467,7 +3469,9 @@ PyArray_ArangeObj(PyObject *start, PyObject *stop, PyObject *step, PyArray_Descr
         goto finish;
     }
 
-    NPY_BEGIN_THREADS_DESCR(PyArray_DESCR(range));
+    if (!PyDataType_FLAGCHK(PyArray_DESCR(range), NPY_NEEDS_PYAPI)) {
+        NPY_BEGIN_THREADS_THRESHOLDED(length);
+    }
     funcs->fill(PyArray_DATA(range), length, range);
     NPY_END_THREADS;
     if (PyErr_Occurred()) {

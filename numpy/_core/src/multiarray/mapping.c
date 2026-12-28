@@ -2675,8 +2675,6 @@ PyArray_MapIterCheckIndices(PyArrayMapIterObject *mit)
 
     intp_type = PyArray_DescrFromType(NPY_INTP);
 
-    NPY_BEGIN_THREADS;
-
     for (i=0; i < mit->num_fancy; i++) {
         op = NpyIter_GetOperandArray(mit->outer)[i];
 
@@ -2692,9 +2690,9 @@ PyArray_MapIterCheckIndices(PyArrayMapIterObject *mit)
                 PyDataType_ISNOTSWAPPED(PyArray_DESCR(op))) {
             char *data;
             npy_intp stride;
-            /* release GIL if it was taken by nditer below */
+            /* release GIL unless a previous index array already did */
             if (_save == NULL) {
-                NPY_BEGIN_THREADS;
+                NPY_BEGIN_THREADS_THRESHOLDED(PyArray_SIZE(op));
             }
 
             PyArray_PREPARE_TRIVIAL_ITERATION(op, itersize, data, stride);

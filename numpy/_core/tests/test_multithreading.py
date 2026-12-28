@@ -827,8 +827,16 @@ def releases_gil(func, max_calls):
     lambda a, i, mask: np.lexsort((a, i)),
     lambda a, i, mask: np.argmax(a),
     lambda a, i, mask: np.argmin(a),
+    lambda a, i, mask: np.arange(a.size),
+    lambda a, i, mask: np.interp(a, [0.0, 0.5, 1.0], [1.0, 2.0, 3.0]),
+    lambda a, i, mask: np.interp(a, [0.0, 0.5, 1.0], [1j, 2j, 3j]),
+    lambda a, i, mask: np.correlate(a, a[:3]),
+    lambda a, i, mask: np.place(a, mask, 1.0),
+    lambda a, i, mask: np.add.at(a, i, 1.0),
+    lambda a, i, mask: np.add.reduceat(a, [0, 4]),
 ], ids=["take", "putmask", "sort", "argsort", "partition", "argpartition",
-        "lexsort", "argmax", "argmin"])
+        "lexsort", "argmax", "argmin", "arange", "interp", "interp_complex",
+        "correlate", "place", "add.at", "add.reduceat"])
 def test_gil_released_only_for_large_inputs(func):
     # Releasing the GIL for a small input can make the call wait for a whole
     # switch interval if another thread is busy.
@@ -842,3 +850,11 @@ def test_gil_released_only_for_large_inputs(func):
 
     large = make_args(1_000_000)
     assert releases_gil(lambda: func(*large), max_calls=100)
+
+
+@pytest.mark.skipif(NOGIL_BUILD, reason="needs a GIL to hand over")
+def test_gil_released_for_few_lookups_in_large_table():
+    # The size of the table counts too, not only the number of lookups.
+    xp = np.arange(1_000_000.0)
+    x = np.array([1.5, 2.5])
+    assert releases_gil(lambda: np.interp(x, xp, xp), max_calls=20_000)
