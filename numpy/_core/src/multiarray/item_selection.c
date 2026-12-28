@@ -54,7 +54,7 @@ npy_fasttake_impl(
 
     if (!needs_refcounting) {
         /* if "refcounting" is not needed memcpy is safe for a simple copy  */
-        NPY_BEGIN_THREADS;
+        NPY_BEGIN_THREADS_THRESHOLDED(n * m * nelem);
     }
     else {
         if (PyArray_GetDTypeTransferFunction(
@@ -63,7 +63,7 @@ npy_fasttake_impl(
             return -1;
         }
         if (!(flags & NPY_METH_REQUIRES_PYAPI)) {
-            NPY_BEGIN_THREADS;
+            NPY_BEGIN_THREADS_THRESHOLDED(n * m * nelem);
         }
     }
 
@@ -763,7 +763,7 @@ PyArray_PutMask(PyArrayObject *self, PyObject* values0, PyObject* mask0)
             goto fail;
         }
         if (!(flags & NPY_METH_REQUIRES_PYAPI)) {
-            NPY_BEGIN_THREADS;
+            NPY_BEGIN_THREADS_THRESHOLDED(ni);
         }
 
         for (npy_intp i = 0, j = 0; i < ni; i++, j++) {
@@ -785,7 +785,7 @@ PyArray_PutMask(PyArrayObject *self, PyObject* values0, PyObject* mask0)
         NPY_cast_info_xfree(&cast_info);
     }
     else {
-        NPY_BEGIN_THREADS;
+        NPY_BEGIN_THREADS_THRESHOLDED(ni);
         npy_fastputmask(dest, src, mask_data, ni, nv, itemsize);
         NPY_END_THREADS;
     }
@@ -1375,7 +1375,7 @@ _new_sortlike(PyArrayObject *op, int axis, PyArray_SortFunc *sort,
     }
 
     if (!needs_api) {
-        NPY_BEGIN_THREADS;
+        NPY_BEGIN_THREADS_THRESHOLDED(size * N);
     }
 
     while (size--) {
@@ -1590,7 +1590,7 @@ _new_argsortlike(PyArrayObject *op, int axis, PyArray_ArgSortFunc *argsort,
     }
 
     if (!needs_api) {
-        NPY_BEGIN_THREADS;
+        NPY_BEGIN_THREADS_THRESHOLDED(size * N);
     }
 
     while (size--) {
@@ -2071,7 +2071,7 @@ PyArray_LexSort(PyObject *sort_keys, int axis)
         goto fail;
     }
     if (!object) {
-        NPY_BEGIN_THREADS;
+        NPY_BEGIN_THREADS_THRESHOLDED(PyArray_SIZE(mps[0]));
     }
     size = rit->size;
     N = PyArray_DIMS(mps[0])[axis];

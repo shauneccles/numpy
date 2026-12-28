@@ -6,6 +6,7 @@ import subprocess
 import sys
 import textwrap
 import threading
+import time
 
 import pytest
 
@@ -20,6 +21,7 @@ from numpy.testing import (
     assert_equal,
 )
 from numpy.testing._private.utils import (
+    NOGIL_BUILD,
     run_function_with_args_in_subprocess,
     run_subprocess,
     run_threaded,
@@ -779,3 +781,64 @@ def test_concurrent_unique_no_deadlock():
         helpers=(run_deadlock_workers,),
         reason="unique allocator lock vs GIL",
     )
+
+
+def releases_gil(func, max_calls):
+    # Check whether another thread gets the GIL while func is called. The switch
+    # interval is far longer than the test, so the other thread only gets the
+    # GIL when func releases it.
+    handoffs = 0
+    stop = False
+    started = threading.Event()
+
+    def wait_for_gil():
+        nonlocal handoffs
+        started.set()
+        while not stop:
+            handoffs += 1
+            time.sleep(0)  # release the GIL and wait for it again
+
+    thread = threading.Thread(target=wait_for_gil)
+    old_interval = sys.getswitchinterval()
+    sys.setswitchinterval(100)
+    try:
+        thread.start()
+        started.wait()
+        before = handoffs
+        for _ in range(max_calls):
+            func()
+            if handoffs != before:
+                return True
+        return False
+    finally:
+        stop = True
+        sys.setswitchinterval(old_interval)
+        thread.join()
+
+
+@pytest.mark.skipif(NOGIL_BUILD, reason="needs a GIL to hand over")
+@pytest.mark.parametrize("func", [
+    lambda a, i, mask: np.take(a, i),
+    lambda a, i, mask: np.putmask(a, mask, 1.0),
+    lambda a, i, mask: np.sort(a),
+    lambda a, i, mask: np.argsort(a),
+    lambda a, i, mask: np.partition(a, 3),
+    lambda a, i, mask: np.argpartition(a, 3),
+    lambda a, i, mask: np.lexsort((a, i)),
+    lambda a, i, mask: np.argmax(a),
+    lambda a, i, mask: np.argmin(a),
+], ids=["take", "putmask", "sort", "argsort", "partition", "argpartition",
+        "lexsort", "argmax", "argmin"])
+def test_gil_released_only_for_large_inputs(func):
+    # Releasing the GIL for a small input can make the call wait for a whole
+    # switch interval if another thread is busy.
+    def make_args(size):
+        rng = np.random.default_rng(1234)
+        a = rng.random(size)
+        return a, rng.permutation(size), a > 0.5
+
+    small = make_args(8)
+    assert not releases_gil(lambda: func(*small), max_calls=1000)
+
+    large = make_args(1_000_000)
+    assert releases_gil(lambda: func(*large), max_calls=100)

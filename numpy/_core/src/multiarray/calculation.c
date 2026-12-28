@@ -174,7 +174,9 @@ _PyArray_ArgMinMaxCommon(PyArrayObject *op,
 
     int needs_pyapi = PyDataType_FLAGCHK(PyArray_DESCR(ap), NPY_NEEDS_PYAPI);
     int rcode = 0;
-    NPY_BEGIN_THREADS_DESCR(PyArray_DESCR(ap));
+    if (!needs_pyapi) {
+        NPY_BEGIN_THREADS_THRESHOLDED(PyArray_SIZE(ap));
+    }
     n = PyArray_SIZE(ap)/m;
     rptr = (npy_intp *)PyArray_DATA(rp);
     for (ip = PyArray_DATA(ap), i = 0; i < n; i++, ip += elsize*m) {
