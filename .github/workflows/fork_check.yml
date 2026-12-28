@@ -1,0 +1,68 @@
+name: Fork check, GIL threshold
+
+# Only for the fork: numpy's own workflows do not run there.
+on:
+  push:
+    branches:
+      - 'ci/**'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-15-intel, python: '3.13'}
+          - {os: macos-14, python: '3.13'}
+          - {os: macos-26, python: '3.13'}
+    env:
+      PKG_CONFIG_PATH: ${{ github.workspace }}/.openblas
+      VSENV: ${{ startsWith(matrix.os, 'windows') && '-- --vsenv' || '' }}
+      C_FILES: numpy/_core/src/multiarray/calculation.c numpy/_core/src/multiarray/item_selection.c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          fetch-depth: 20
+          fetch-tags: true
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install dependencies
+        run: |
+          python -m pip install --group dev-cli --group openblas32 --group test --group bench
+          (cd benchmarks && asv machine --yes)
+      - name: Build with the C files of main
+        run: |
+          git checkout HEAD~3 -- $C_FILES
+          spin build --with-scipy-openblas=32 $VSENV
+      - name: The new tests have to fail with the C files of main
+        if: ${{ !endsWith(matrix.python, 't') }}
+        run: |
+          if spin test numpy/_core/tests/test_multithreading.py -- -k gil_released; then
+            echo "::error::passed without the change"; exit 1
+          fi
+      - name: Benchmark, main
+        run: spin bench -t bench_multithreading
+      - name: Build with the change
+        run: |
+          git checkout HEAD -- $C_FILES
+          git status --short
+          spin build --with-scipy-openblas=32 $VSENV
+      - name: Benchmark, with the change
+        run: spin bench -t bench_multithreading
+      - name: New tests, ten times
+        run: for i in 1 2 3 4 5 6 7 8 9 10; do spin test numpy/_core/tests/test_multithreading.py -- -k gil_released; done
+      - name: Whole test suite
+        run: spin test -m full -- --timeout=600 --durations=10
